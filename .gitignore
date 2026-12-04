@@ -1,0 +1,20 @@
+# Footage, scores and renders never go into git
+data/
+demo/
+out/
+config.local.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+*.mp3
+*.mp4
+*.wav

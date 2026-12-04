@@ -1,0 +1,73 @@
+# Shared settings for the whole team.
+#
+# Personal paths do not belong here. Create config.local.yaml next to this
+# file (it is git-ignored) and override only what differs for you, e.g.
+#
+#   paths:
+#     originals: D:/semester/4k
+#     proxies: D:/semester/proxies
+#     song: D:/music/song.mp3
+#
+# Use forward slashes in paths, also on Windows. Relative paths are resolved
+# against the folder of this file.
+
+paths:
+  originals: data/originals   # 4K clips: only for `proxies` (and recording times)
+  proxies: data/proxies       # 720p proxies: everything else runs on these
+  scores: data/scores         # one .npz per clip, written by `analyze`
+  song: data/song.mp3         # anything ffmpeg can read (mp3, m4a, wav ...); or pass --song
+  out: out
+
+proxies:
+  height: 720
+
+analysis:
+  fps: 10       # samples per second in the score files
+  width: 320    # frames are downscaled to this width before analysis
+
+beats:
+  mood: auto            # auto, or sad / calm / neutral / happy / energetic, or 0..1
+  beats_per_cut: auto   # auto = from the mood and shot_range, or a fixed number (4, 8 ...)
+  shot_range: [4.0, 2.0]  # wanted seconds per shot for the saddest / the happiest song
+  beat_offset: 0        # start counting at a later beat (0 .. beats_per_cut - 1)
+  shift: 0.0            # seconds added to every beat; negative = cut earlier
+  song_start: 0.0       # seconds into the song where the edit starts
+  max_duration: 60      # seconds; null = until the end of the song
+
+selection:
+  edge_margin: 0.3      # always skip this much at both ends of a clip
+  # cut moving the camera into place (raising it, extending the stick, tilting up
+  # from a railing, wobbling) within 3.5 s of the ends of every clip
+  trim: {window: 3.5, vertical: 0.1, start_vertical: 0.1, unsteady: 0.15}
+  balance: sections     # every section of the trip (a place between two drives) gets the
+                        # same share of the song; clips = places with more clips get more shots
+  chapter_gap_hours: 2  # a pause this long on the same day (a drive) starts a new section
+  split_at_night: false # true: every night starts a new section as well
+  places: []            # or name the places yourself, start times on the camera clock:
+                        #   places:
+                        #     - {from: "2026-11-20 00:00", name: Zion}
+                        #     - {from: "2026-11-22 14:00", name: Bryce}
+  # story mode (default): how much each part counts when choosing a clip for a shot
+  story_weights: {quality: 1.0, motion: 0.7, look: 0.7, timeline: 1.5, match: 0.5, composition: 0.4,
+                  repeat: 1.5, steady_start: 0.5, steady_end: 0.5, tilt: 0.3, keep_view: 1.0}
+  match_cuts: true      # story mode: prefer neighbours whose pan carries on and whose
+                        # horizon and layout match across the cut
+                        # repeat: penalty for the same view twice in a row (two clips filmed
+                        # within about repeat_minutes that look alike at start, middle or end)
+                        # steady_start / steady_end: shots should not open or end in a tilt
+                        # tilt: shots should not tilt up or down much at all
+                        # keep_view: shots that open with sky should not end without it
+  repeat_minutes: 20
+  skip: []              # clips never to use (car interior, a hand in the frame ...), e.g.
+                        #   skip: [DJI_20261121094423_0013_D, DJI_20261124*]
+  # scored and random modes
+  weights: {sharpness: 1.0, exposure: 0.5, motion: 0.5}
+  reuse_penalty: 0.3            # score a clip loses each time it is used again
+  motion_on_strong_beats: true  # false = ablation without motion matching
+  seed: 0
+
+render:
+  fps: 30
+  fit: crop   # how 4:3 clips fill 16:9: crop, or pad (black bars)
+  preview: {width: 1280, height: 720, crf: 23, preset: veryfast}   # from proxies
+  final: {width: 1920, height: 1080, crf: 18, preset: medium}      # from originals

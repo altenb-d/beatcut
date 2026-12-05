@@ -477,3 +477,22 @@ def test_story_shot_keeps_the_view():
     _, kept, _ = _story_fit(slots, FPS, ["a"], {"a": s}, 0.5, settings)
     assert 4.0 <= plain[0, 0] < 6.5 and plain[0, 0] + 3.0 > 7.0
     assert kept[0, 0] + 3.0 <= 7.05 or kept[0, 0] >= 7.0
+
+
+def test_evaluation_measures_any_edit_the_same_way():
+    from beatcut.evaluation import evaluate_edl, table
+
+    scores = {}
+    for i, dx in enumerate((0.3, -0.3, -0.3)):
+        s = fake_scores(duration=6.0)
+        s["created"] = 1000.0 + 3600 * i
+        s["flow_dx"], s["flow_dy"] = np.full(60, dx), np.zeros(60)
+        s["horizon"], s["layout"] = np.full(60, 0.4), np.full((60, 32), float(i))
+        scores[f"c{i}"] = s
+    segments = [{"clip": c, "start": 1.0, "frames": 90, "strength": v}
+                for c, v in (("c2", 0.2), ("c0", 0.5), ("c1", 0.9))]
+    result = evaluate_edl({"fps": 30, "segments": segments}, scores, {})
+    assert result["shots"] == 3 and result["order"] == pytest.approx(0.5)
+    assert result["motion"] == pytest.approx(0.6 / 0.35, rel=0.01)  # both cuts reverse the pan
+    assert result["repeats"] == 0 and result["tilted"] == 0
+    assert "c2" not in table([("x", result)]) and "order" in table([("x", result)])

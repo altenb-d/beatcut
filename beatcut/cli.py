@@ -67,6 +67,8 @@ def _apply_overrides(cfg: dict, args) -> dict:
         cfg["paths"]["song"] = Path(args.song).expanduser().resolve()
     if getattr(args, "mood", None):
         cfg["beats"]["mood"] = args.mood
+    if getattr(args, "start", None) is not None:
+        cfg["beats"]["song_start"] = float(args.start)
     if getattr(args, "no_motion_matching", False):
         cfg["selection"]["motion_on_strong_beats"] = False
     if getattr(args, "no_match_cuts", False):
@@ -240,6 +242,11 @@ def cmd_render(args) -> None:
     cfg = _apply_overrides(_load(args), args)
     if args.edl:
         edl = Path(args.edl)
+        if not edl.exists():  # also accept a bare file name, or a path relative to paths.out
+            for guess in (cfg["paths"]["out"] / edl.name, cfg["paths"]["out"] / edl):
+                if guess.exists():
+                    edl = guess
+                    break
     else:
         found = sorted(cfg["paths"]["out"].glob("edl_*.json"), key=lambda p: p.stat().st_mtime)
         if not found:
@@ -247,6 +254,54 @@ def cmd_render(args) -> None:
         edl = found[-1]  # the most recent edit
     _render(cfg, edl, args.final, Path(args.out) if args.out else None, args.keep_temp,
             song_given=bool(args.song))
+
+
+def cmd_evaluate(args) -> None:
+    """Measure edits with the same numbers, whatever mode made them (see evaluation.py)."""
+    from .analysis import load_scores
+    from .evaluation import COLUMNS, evaluate_edl, table
+
+    cfg = _load(args)
+    out_dir = cfg["paths"]["out"]
+    if args.edls:
+        paths = []
+        for name in args.edls:
+            path = Path(name)
+            if not path.exists() and (out_dir / path.name).exists():
+                path = out_dir / path.name
+            if not path.exists():
+                raise FileNotFoundError(f"EDL not found: {name}")
+            paths.append(path)
+    else:
+        paths = sorted(out_dir.glob("edl_*.json"))
+        if not paths:
+            raise FileNotFoundError(f"no EDL in {out_dir} (run `edit` first)")
+    rows, starts = [], set()
+    for path in paths:
+        edl = json.loads(path.read_text(encoding="utf-8"))
+        scores = load_scores(cfg["paths"]["scores"], only=[s["clip"] for s in edl["segments"]])
+        result = evaluate_edl(edl, scores, cfg["selection"])
+        if result["missing"]:
+            print(f"warning: {path.name}: {result['missing']} clips have no score file and are left out")
+        rows.append((path.stem.replace("edl_", "", 1), result))
+        starts.add((edl.get("song"), float(edl.get("song_start", 0.0))))
+    print(table(rows))
+    songs = {}
+    for song, start in starts:
+        songs.setdefault(song, set()).add(start)
+    for song, values in songs.items():
+        if len(values) > 1:
+            print(f"warning: the edits of {song} start at different points of the song "
+                  f"({', '.join(f'{v:g}s' for v in sorted(values))}); compare like with like "
+                  "(--start)")
+    csv = out_dir / "evaluation.csv"
+    lines = ["edit," + ",".join(COLUMNS)]
+    lines += [name + "," + ",".join(f"{r[c]:.4f}" if isinstance(r[c], float) else str(r[c])
+                                    for c in COLUMNS) for name, r in rows]
+    csv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\norder: share of cuts forward in time; motion: 0 = flows on .. 2 = reverses; "
+          f"layout: composition change at cuts; repeats: same view twice in a row; "
+          f"tilted: shots opening/ending in a tilt. Written to {csv}")
 
 
 def cmd_run(args) -> None:
@@ -284,6 +339,8 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--song", help="audio file to cut to (overrides paths.song)")
         p.add_argument("--mood", help="auto (default), sad, calm, neutral, happy, energetic, "
                                       "or a number from 0 (sad) to 1 (happy)")
+        p.add_argument("--start", type=float, default=None,
+                       help="seconds into the song where the film starts (overrides beats.song_start)")
 
     p = sub.add_parser("beats", help="detect beats and mood, write out/beats_<song>.json")
     add_song(p)
@@ -316,6 +373,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--keep-temp", action="store_true", help="keep the per-segment files")
     add_final(p)
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("evaluate", help="compare edits with the same numbers (writes out/evaluation.csv)")
+    p.add_argument("edls", nargs="*", help="EDL files (default: every out/edl_*.json)")
+    p.set_defaults(func=cmd_evaluate)
 
     p = sub.add_parser("run", help="analyze (new clips only), edit and render in one go")
     add_mode(p)

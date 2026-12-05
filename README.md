@@ -138,6 +138,7 @@ the film length (default 60 s; `null` = the whole song).
 | `edit --song X` | chooses a stretch of a clip for every shot, writes `out/edl_story_<song>.json` |
 | `render [edl]` | renders an EDL (default: the newest) with the song it was cut to |
 | `run --song X` | `analyze` + `edit` + `render` |
+| `evaluate [edl ...]` | the same quality numbers for every edit, as a table and `out/evaluation.csv` |
 | `demo-data` | synthetic clips and songs for testing |
 
 `edit` and `run` also take `--mode scored` (best footage in any order),
@@ -145,6 +146,23 @@ the film length (default 60 s; `null` = the whole song).
 `--no-match-cuts` (story mode without match cuts, for comparison). `edit`
 prints the mean "motion break at cuts" of the result, from 0 (every pan
 carries on) to 2 (every pan reverses).
+
+## Evaluation
+
+`python -m beatcut evaluate` measures every `out/edl_*.json` with the same
+numbers, whatever mode made it, and writes `out/evaluation.csv`: the share
+of cuts that go forward in recording time, the sections covered, the mean
+motion break and composition change at the cuts, the same view twice in a
+row, shots that open or end in a tilt, sharpness, and how shot motion
+follows the song's loudness. For a fair comparison cut the same song from
+the same point (`--start`):
+
+```
+python -m beatcut edit --song song.mp3 --start 0
+python -m beatcut edit --song song.mp3 --start 0 --mode random
+python -m beatcut edit --song song.mp3 --start 0 --no-match-cuts
+python -m beatcut evaluate
+```
 
 ## How a film is built
 

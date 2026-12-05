@@ -15,6 +15,11 @@ venv/
 .DS_Store
 Thumbs.db
 
+# Songs and clips (copyright, size)
 *.mp3
-*.mp4
+*.m4a
 *.wav
+*.mp4
+*.MP4
+*.mov
+*.MOV

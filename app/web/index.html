@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Walk Conducted by Music</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="bar">
+      <div class="mark">
+        <span class="mark-glyph" aria-hidden="true"></span>
+        <span class="mark-name">A Walk <em>conducted by</em> Music</span>
+      </div>
+      <div class="bar-status" id="barStatus"><span class="dot"></span><span class="bar-text">Ready</span></div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel" aria-label="Composer">
+        <div class="panel-scroll">
+
+          <section class="block">
+            <header class="block-head">
+              <span class="num">01</span><h2>Footage</h2>
+              <button class="quiet" id="browse" type="button">Choose folder…</button>
+            </header>
+            <div class="folder" id="folder">
+              <input class="folder-path" id="folderPath" spellcheck="false" placeholder="/path/to/walking/footage"
+                     aria-label="Footage folder">
+              <div class="tiles" id="tiles"></div>
+              <p class="note" id="footageNote">Choose a folder of forward-walking videos.</p>
+            </div>
+          </section>
+
+          <section class="block" id="musicBlock">
+            <header class="block-head">
+              <span class="num">02</span><h2>Music</h2>
+              <label class="quiet" for="songFile">Replace…</label>
+              <input type="file" id="songFile" accept="audio/*" hidden>
+            </header>
+            <div class="song" id="song">
+              <div class="song-top">
+                <button class="play" id="play" type="button" aria-label="Play the selected part">
+                  <svg viewBox="0 0 16 16" class="i-play"><path d="M4.5 2.8v10.4L13 8z"/></svg>
+                  <svg viewBox="0 0 16 16" class="i-pause"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+                </button>
+                <div class="song-text">
+                  <div class="song-title" id="songTitle">Loading…</div>
+                  <div class="song-sub" id="songSub"></div>
+                </div>
+              </div>
+              <div class="wave" id="wave">
+                <canvas id="waveCanvas"></canvas>
+                <div class="sel" id="sel"><span class="handle l" data-edge="l"></span><span class="handle r" data-edge="r"></span></div>
+                <div class="playhead" id="playhead"></div>
+              </div>
+              <div class="readout">
+                <span id="selRange">0:00 – 0:12</span>
+                <span class="sep">·</span>
+                <span id="selLength">12 s</span>
+                <button class="link" id="whole" type="button">Whole song</button>
+              </div>
+              <p class="drop-hint">Drag to choose the part to film · drop a song to replace</p>
+            </div>
+            <audio id="audio" preload="auto"></audio>
+          </section>
+
+          <section class="block">
+            <header class="block-head"><span class="num">03</span><h2>Direction</h2></header>
+
+            <div class="field">
+              <div class="label">Transitions</div>
+              <div class="seg" data-name="transitions" role="radiogroup">
+                <button type="button" data-value="plain" class="on">Crossfade</button>
+                <button type="button" data-value="generated">Painted</button>
+              </div>
+              <p class="hint" id="transitionsHint"></p>
+            </div>
+
+            <div class="field">
+              <div class="label">Pace <span class="value" id="paceValue"></span></div>
+              <input type="range" id="pace" min="1" max="5" step="0.5" value="3">
+              <div class="ends"><span>Unhurried</span><span>Restless</span></div>
+            </div>
+
+            <div class="field">
+              <div class="label">Zooms</div>
+              <div class="seg" data-name="zooms" role="radiogroup">
+                <button type="button" data-value="few">Few</button>
+                <button type="button" data-value="some" class="on">Some</button>
+                <button type="button" data-value="lots">Lots</button>
+              </div>
+              <p class="hint" id="zoomsHint"></p>
+            </div>
+
+            <details class="advanced">
+              <summary><span>Advanced</span><svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></svg></summary>
+              <div class="field">
+                <div class="label">Experimental transitions</div>
+                <div class="seg" data-name="experimental" role="radiogroup">
+                  <button type="button" data-value="off" class="on">Off</button>
+                  <button type="button" data-value="banded">Banded</button>
+                  <button type="button" data-value="depth">Depth</button>
+                </div>
+                <p class="hint" id="experimentalHint"></p>
+              </div>
+              <div class="field">
+                <div class="label">Footage choice <span class="value" id="moodValue"></span></div>
+                <input type="range" id="mood" min="0" max="4" step="0.1" value="1.2">
+                <div class="ends"><span>Smooth joins</span><span>Follow the music</span></div>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <footer class="panel-foot">
+          <button class="primary" id="go" type="button">
+            <span class="go-label">Generate</span><kbd>⌘ ↵</kbd>
+          </button>
+        </footer>
+      </aside>
+
+      <section class="stage" aria-label="Film">
+        <canvas class="ambient" id="ambient" aria-hidden="true"></canvas>
+        <div class="stage-inner">
+          <div class="screen" id="screen" data-state="empty">
+            <div class="poster" id="poster" aria-hidden="true"></div>
+            <video id="video" playsinline controls preload="auto"></video>
+
+            <div class="overlay empty-view">
+              <p class="eyebrow">Your film appears here</p>
+              <h1>Choose a song.<br>Let it walk you somewhere.</h1>
+            </div>
+
+            <div class="overlay progress-view">
+              <p class="eyebrow"><span id="elapsed">0:00</span></p>
+              <h1 id="stageTitle">Getting ready</h1>
+              <p class="detail" id="stageDetail"></p>
+              <ol class="steps" id="steps">
+                <li data-step="footage">Footage</li>
+                <li data-step="music">Music</li>
+                <li data-step="shots">Shots</li>
+                <li data-step="render">Render</li>
+              </ol>
+              <div class="scan" aria-hidden="true"></div>
+            </div>
+
+            <div class="overlay error-view">
+              <p class="eyebrow" id="errorEyebrow">Couldn't make this one</p>
+              <h1 id="errorTitle"></h1>
+              <p class="detail" id="errorDetail"></p>
+            </div>
+          </div>
+
+          <div class="caption" id="caption">
+            <div class="meta" id="meta"></div>
+            <div class="actions">
+              <a class="quiet" id="download" download="walk.mp4">Download</a>
+            </div>
+          </div>
+        </div>
+        <div class="grain" aria-hidden="true"></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

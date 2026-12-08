@@ -6,6 +6,7 @@ __pycache__/
 
 # Downloaded footage (several GB; fetch it with src/download_clips.sh and src/download_more.sh)
 data/raw/
+data/demo/
 
 # Everything the pipeline produces: features, plans, frames and rendered films.
 # Frames from the footage show unblurred faces, so they stay out of the repository.

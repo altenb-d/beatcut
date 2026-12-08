@@ -215,10 +215,10 @@ def analyze(track, start, seconds):
                 strength=strength, period=period, bars=bars, phrases=phrases)
 
 
-def transitions(music):
+def transitions(music, shot_range=SHOT_RANGE, zoom_energy=ZOOM_ENERGY):
     """Every change of place: its time, whether it is a zoom or a blend, and how long a blend takes."""
     rate, n, energy, onset, accents = music["rate"], music["n"], music["energy"], music["onset"], music["accents"]
-    shot = lambda frame: (SHOT_RANGE[0] + (SHOT_RANGE[1] - SHOT_RANGE[0]) * energy[min(frame, n - 1)]) * rate
+    shot = lambda frame: (shot_range[0] + (shot_range[1] - shot_range[0]) * energy[min(frame, n - 1)]) * rate
     bars = music["bars"]
     middles = np.array([accents[np.abs(accents - m).argmin()] for m in (bars[:-1] + bars[1:]) // 2
                         if len(accents) and np.abs(accents - m).min() <= 0.07 * rate], dtype=int)
@@ -246,7 +246,7 @@ def transitions(music):
         # Zooms never come twice in a row except at a sudden shift, so the picture has time to be seen.
         after_zoom = bool(found) and found[-1]["kind"] == "zoom"
         starts_bar = why in ("phrase start", "bar start")
-        if why == "sudden shift" or (energy[frame] >= ZOOM_ENERGY and starts_bar and not after_zoom):
+        if why == "sudden shift" or (energy[frame] >= zoom_energy and starts_bar and not after_zoom):
             kind, seconds = "zoom", 0.0
         else:
             shorter = min(frame - frames[k], frames[k + 2] - frame) / rate
@@ -261,10 +261,14 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--start", type=float, default=0.0, help="seconds into the track to begin")
     ap.add_argument("--seconds", type=float, help="length to use, the whole track by default")
+    ap.add_argument("--shot-calm", type=float, default=SHOT_RANGE[0], help="seconds a place stays on screen in the calmest music")
+    ap.add_argument("--shot-energetic", type=float, default=SHOT_RANGE[1], help="seconds a place stays on screen in the most energetic music")
+    ap.add_argument("--zoom-energy", type=float, default=ZOOM_ENERGY,
+                    help="energy (0 to 1) above which bar and phrase starts become zooms; above 1, zooms happen only at sudden shifts")
     args = ap.parse_args()
 
     music = analyze(args.track, args.start, args.seconds)
-    found = transitions(music)
+    found = transitions(music, (args.shot_calm, args.shot_energetic), args.zoom_energy)
     duration = music["n"] / music["rate"]
     times = np.arange(0, duration, GRID)
     frames = np.minimum((times * music["rate"]).astype(int), music["n"] - 1)

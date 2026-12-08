@@ -19,7 +19,32 @@ Hard cuts, timed blends, a seam growing from the center and a seam crossing the 
 
 On 2026-11-10 the team changed the goal: the music drives the video. `music.py` reads the song's energy, mood and bars, and changes place every one to four seconds, faster as the music gets more energetic. Changes land where a phrase or a bar starts, found without assuming a steady tempo. `footage_look.py` measures each clip's color (lightness, colorfulness, warmth) and content (people in view, fine detail, how open the view is). `conduct.py` picks footage whose look fits each stretch of music, following studies of how people pair sound with sight, sets the walking speed from the energy, and chooses neighboring shots whose streets have the same layout, compared patch by patch on DINOv2 tokens. `render_conduct.py` joins cities with a zoom at sudden shifts and at every other bar start in loud passages, and everywhere else with a generated blend: the two walks are crossfaded and a diffusion model (SD-Turbo) repaints the crossfade into one street, as described under `generative_walk.py` below. The team rejected the earlier blends (far-to-near, plain and banded crossfades, still available through `--blend`) because they showed two streets at once or uncovered the new one from the middle. The current result is `outputs/conduct/mountain_king.mp4`, set to a public-domain recording of Grieg's "In the Hall of the Mountain King" (source and license in `data/music/mountain-king/source.txt`). Its 152 seconds, with 60 generated blends and 21 zooms, took 50 minutes to render on a 16 GB M5 laptop. `mountain_king_1.mp4` (2026-11-12) and `mountain_king_2.mp4` (first render of 2026-11-17) are earlier versions, kept for comparison. Nobody has watched it with viewers yet. `PROPOSAL.md` is a draft of the course proposal, `src/proposal_figures.py` draws its pipeline diagram and its plot of the music into `outputs/figures/`, and `src/proposal_pdf.py` lays the draft out as the three-page `proposal.pdf` (it needs `reportlab`).
 
-## Run it
+## Run it from a UI
+
+`app/ui.py` serves a local web app (the page is in `app/web`) that runs the music-driven edit (`features.py`, `walk_tokens.py`, `footage_look.py`, `music.py`, `conduct.py`, `render_conduct.py`) without changing how it works. Choose a folder of walking footage (every video in it is used) and a song, drag across the waveform to pick the part to film, set the direction, and generate. The page converts footage to 1920x1080 at 60 fps if needed and analyzes each clip once, keeping the results in `outputs/app/library`. After that, a new song or new settings re-run only the music, the plan and the render. Nothing else is kept: the latest take, uploaded songs and thumbnails live in a temporary folder that is emptied with each new take and deleted when the app quits, so a film is saved only by pressing Download.
+
+For a quick test, `src/download_demo.sh` fetches two minutes from each of four tours (about 370 MB) into `data/demo`, which the page opens by default:
+
+```bash
+.venv/bin/pip install -r requirements.txt fastapi uvicorn python-multipart
+zsh src/download_demo.sh
+.venv/bin/python app/ui.py
+```
+
+Then open http://127.0.0.1:7860.
+
+That footage holds only about a minute of steady walking, enough for 10 to 15 seconds of music; longer excerpts or quicker pace stop with "not enough walking footage". With plain transitions, 12 seconds renders in under a minute once the clips are analyzed (about three minutes the first time). AI-painted transitions download SD-Turbo (2.4 GB) on first use and take a few minutes.
+
+The settings map onto the scripts' options:
+
+- Transitions: Crossfade is `--blend plain`, Painted is `--blend generated`. Advanced holds `banded` and `depth`.
+- Pace: sets `music.py --shot-calm` and `--shot-energetic`, how long a place stays on screen in the calmest and the most energetic music. The middle of the slider is the project's default, 3.0 and 1.2 seconds.
+- Zooms: sets `music.py --zoom-energy`, the energy above which bar and phrase starts become zooms. Few is 1.05 (zooms only at sudden shifts), Some is 0.9, and Lots is 0.6, the command line's default.
+- Advanced also holds `conduct.py --mood-weight`, which trades fit to the music against clean joins.
+
+`--shot-calm`, `--shot-energetic` and `--zoom-energy` were added to `music.py` for the page. Their defaults keep its output unchanged.
+
+## Run it from the command line
 
 Requires a `.venv` with the packages in `requirements.txt` (Python 3.12).
 

@@ -36,7 +36,7 @@
 <section>
 <h2>Three ways to get from one shot to the next</h2>
 <div class="styles">
-  <div><h3>Cut</h3><p>The picture changes on a bar line of the song. Ten seconds to make a one-minute film.</p></div>
+  <div><h3>Cut</h3><p>The picture changes on a bar line of the song. The quickest of the three, and it needs no extra model.</p></div>
   <div><h3>Slow dissolve</h3><p>The two shots are slid until their skylines meet, then one melts into the other around the bar line.</p></div>
   <div><h3>AI blend</h3><p>The same dissolve, but every in-between frame is repainted by an image model, so it shows one picture instead of two laid over each other.</p></div>
 </div>
@@ -55,7 +55,8 @@
 
 <section>
 <h2>Why this is more than cutting on the beat</h2>
-<p>Cutting video to the beat of a song is not new. Phone apps do it, and research systems have done it for twenty years: Foote, Cooper and Girgensohn cut home video to a song in 2002, and <i>audeosynth</i> (Liao et al., 2015) matched how much the picture moves to how the music moves. In systems like these, which footage belongs to which music is a design decision of the authors.</p>
+<p>Cutting video to the beat of a song is not new. Phone apps do it: GoPro Quik, for example, finds the best shots and syncs them to music. Research systems have done it for twenty years. Foote, Cooper and Girgensohn cut home video to a song in 2002. <i>audeosynth</i> (Liao et al., 2015) matched how much the picture moves to how the music moves. <i>Visual Rhythm and Beat</i> (Davis &amp; Agrawala, 2018) changes the timing of a video so that its visual beats land on the music's beats. <i>Write-A-Video</i> (Wang et al., 2019) picks shots from a library to fit a text instead of a song. In systems like these, which footage belongs to which music is a design decision of the authors.</p>
+<p>Unlike <i>Visual Rhythm and Beat</i>, beatcut never retimes the footage; it only chooses which seconds to show. For the transitions, the closest work is <i>DiffMorpher</i> (Zhang et al., CVPR 2024), which morphs between two still images; we repaint the dissolve between two moving shots and keep it steady from frame to frame. Two more differences are below.</p>
 <p>We set ourselves one rule: every link between sound and picture has to come from somewhere. Either a study shows it, or we measured it ourselves, or we say plainly that it is our choice. Links with nothing behind them were thrown out. That rule changed the project more than any piece of code, because several things we were sure of turned out to be wrong (see <a href="#learned">what we learned</a>).</p>
 <p>Two further choices make the problem simpler than in earlier work. A trip has an order, and we keep it: the film runs from the first day to the last, and every day gets its share. With the order fixed, choosing the best clip for every shot is no longer a search that might miss the best answer. It can be solved exactly.</p>
 </section>
@@ -68,6 +69,7 @@
   <li><b>It plans the shots from the song alone.</b> Every cut falls on a bar line. Calm parts get long shots, energetic parts short ones.</li>
   <li><b>It fills every shot</b> with the stretch of a clip that fits the music there, and chooses all of them together so that neighbouring shots also fit each other.</li>
 </ol>
+<p><b>Under the hood.</b> Camera motion comes from dense Farnebäck optical flow, ten frames a second. A similarity transform (shift, turn and zoom) is fitted with RANSAC to the flow at corner points, which separates the camera's own motion from water, cars and people. Sharpness is the variance of the Laplacian. The skyline is the lower edge of the smooth, bright pixels connected to the top of the frame, and a robust line through it gives its height and tilt; where there is no sky, the detector says so instead of guessing. CLIP (ViT-B/32) tells what a clip shows, for example a view through the windscreen. Every clip then gets a score for every shot of the plan, and the clips are assigned by dynamic programming over (shot, clip) with clip indices strictly increasing, so the film keeps the order of the trip and never repeats a clip. The cost of each cut (how well camera motion, skyline and the coarse layout of light and dark continue from one shot to the next) is part of the same program, so the edit is the best one for the whole film under these costs, in O(shots × clips²) time. For the AI blend, the middle frames of a dissolve are repainted with SD-Turbo, image to image (after SDEdit). Three things keep it from flickering: every frame is painted together with reference frames, only keyframes are painted and the frames between are carried along the optical flow, and a frame is repainted only as much as it is doubled.</p>
 
 <figure class="chart">
   <h4>The lively song: its energy over the film, and where the film cuts</h4>
@@ -394,11 +396,11 @@
 <h2>What we built on</h2>
 <p>The full list, with the evidence for every rule and the rules we dropped, is in <a href="https://github.com/AndreiBerkeley/song-video-synthesizer/blob/main/docs/matching_rules.md">the rules document</a>.</p>
 <ul>
-  <li><b>Earlier systems.</b> Foote, Cooper &amp; Girgensohn 2002, Creating music videos using automatic media analysis, ACM Multimedia. Liao, Yu, Gong &amp; Cheng 2015, audeosynth: music-driven video montage, ACM TOG 34(4).</li>
+  <li><b>Earlier systems.</b> Foote, Cooper &amp; Girgensohn 2002, Creating music videos using automatic media analysis, ACM Multimedia. Liao, Yu, Gong &amp; Cheng 2015, audeosynth: music-driven video montage, ACM TOG 34(4). Davis &amp; Agrawala 2018, Visual Rhythm and Beat, ACM TOG 37(4). Wang, Yang, Hu, Yau &amp; Shamir 2019, Write-A-Video: computational video montage from themed text, ACM TOG 38(6).</li>
   <li><b>Listening.</b> Ellis 2007, Beat tracking by dynamic programming. Davies &amp; Plumbley 2006, downbeat extraction. Foote 2000, audio novelty. Aljanaki, Yang &amp; Soleymani 2017, the DEAM dataset, PLoS ONE 12(3).</li>
   <li><b>Sound and picture.</b> Palmer, Schloss, Xu &amp; Prado-León 2013, Music-color associations are mediated by emotion, PNAS. Valdez &amp; Mehrabian 1994, Effects of color on emotions. Lang et al. 1999 and Detenber et al. 1998, on cutting pace, motion and arousal. Lipscomb 2005 and Lin et al. 2022, on cuts and musical accents.</li>
   <li><b>Watching.</b> Farnebäck 2003, optical flow. Fischler &amp; Bolles 1981, RANSAC. Hasler &amp; Süsstrunk 2003, colourfulness. Radford et al. 2021, CLIP.</li>
-  <li><b>AI blend.</b> Meng et al. 2022, SDEdit. Sauer et al. 2024, adversarial diffusion distillation (SD-Turbo). Khachatryan et al. 2023, Text2Video-Zero. Yang, Zhou, Liu &amp; Loy 2023, Rerender A Video.</li>
+  <li><b>AI blend.</b> Meng et al. 2022, SDEdit. Sauer et al. 2024, adversarial diffusion distillation (SD-Turbo). Khachatryan et al. 2023, Text2Video-Zero. Yang, Zhou, Liu &amp; Loy 2023, Rerender A Video. Zhang, Zhou, Xu, Pan &amp; Dai 2024, DiffMorpher: unleashing the capability of diffusion models for image morphing, CVPR.</li>
 </ul>
 <p class="small">Songs: "Take Me Home, Country Roads" (John Denver) and "Time" (Hans Zimmer, from Inception), used only for this non-commercial course project; all rights remain with their owners. Footage: our own.</p>
 </section>
